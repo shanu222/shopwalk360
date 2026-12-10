@@ -44,6 +44,7 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
     try {
       const r = await fetch('/api/sell-offers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
       const data = await r.json().catch(() => ({}));
+      if (r.status === 401) { setUser(null); setState('idle'); return; } // sign-in expired: show the sign-in screen, the form stays filled
       if (!r.ok) { setError(data.error || 'Could not send your product. Please try again.'); setState('idle'); return; }
       setState('done');
     } catch {
@@ -52,19 +53,19 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
     }
   };
 
-  const field = 'mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder-white/35 focus:border-[#c8a96a] focus:outline-none';
+  const field = 'mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-base text-white placeholder-white/35 sm:text-sm focus:border-[#c8a96a] focus:outline-none';
   const label = 'block text-xs font-semibold text-white/70';
   const choice = (on: boolean) => `flex-1 rounded-xl border px-3 py-2 text-sm font-semibold transition ${on ? 'border-[#c8a96a] bg-[#c8a96a]/15 text-[#f3dca6]' : 'border-white/15 text-white/70 hover:border-white/30'}`;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="sell-title">
-      <div className="relative max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-[#c8a96a]/25 bg-[#15120e] text-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-[#15120e]/95 px-5 py-4 backdrop-blur sm:px-7">
-          <div>
-            <h2 id="sell-title" className="text-xl font-extrabold tracking-tight">Sell your product on ShopWalk 360</h2>
-            <p className="mt-1 text-sm text-white/60">Tell us about your product. Our team reviews every offer and contacts you within a few working days.</p>
+    <div className="fixed inset-0 z-[100] flex items-end justify-center overflow-hidden overscroll-contain bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="sell-title">
+      <div className="relative max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border border-[#c8a96a]/25 bg-[#15120e] text-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-white/10 bg-[#15120e]/95 px-4 py-3 backdrop-blur sm:gap-4 sm:px-7 sm:py-4">
+          <div className="min-w-0">
+            <h2 id="sell-title" className="text-lg font-extrabold leading-tight tracking-tight sm:text-xl">Sell your product on ShopWalk 360</h2>
+            <p className="mt-1 text-xs text-white/60 sm:text-sm">Tell us about your product. Our team reviews every offer and contacts you within a few working days.</p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
+          <button onClick={onClose} aria-label="Close" className="shrink-0 rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
         </div>
 
         {user === undefined ? (
@@ -72,17 +73,17 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
         ) : user === null ? (
           <SellerSignIn onSignedIn={(u) => setUser(u)} />
         ) : state === 'done' ? (
-          <div className="px-5 py-12 text-center sm:px-7">
+          <div className="px-4 py-12 text-center sm:px-7">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300"><Check className="h-7 w-7" /></span>
             <h3 className="mt-4 text-lg font-bold">Thank you, we've received your product</h3>
             <p className="mx-auto mt-2 max-w-md text-sm text-white/60">We've emailed a confirmation to {user?.email}. We'll review the details and contact you, and you'll get an email when your product is accepted and when it's placed in the store.</p>
-            <div className="mt-6 flex justify-center gap-3">
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
               <button onClick={() => { setF(EMPTY); setState('idle'); }} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold hover:bg-white/5">Send another product</button>
               <button onClick={onClose} className="rounded-full bg-[#c8a96a] px-5 py-2.5 text-sm font-bold text-[#16120d] hover:bg-[#d8bb80]">Done</button>
             </div>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-6 px-5 py-6 sm:px-7">
+          <form onSubmit={submit} className="space-y-6 px-4 pt-5 sm:px-7 sm:pt-6">
             <div className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-3 text-sm">
               <span className="min-w-0 truncate text-white/70">Signed in as <b className="text-white">{user.email}</b></span>
               <button type="button" onClick={signOut} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-white/60 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>
@@ -152,8 +153,8 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
 
             {error && <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</p>}
 
-            <div className="flex flex-col-reverse items-stretch gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-white/45">We only use these details to contact you about this product.</p>
+            <div className="sticky bottom-0 -mx-4 flex flex-col-reverse items-stretch gap-2 border-t border-white/10 bg-[#15120e]/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:-mx-7 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-7 sm:pb-6 sm:pt-5">
+              <p className="text-center text-[11px] text-white/45 sm:text-left sm:text-xs">We only use these details to contact you about this product.</p>
               <button type="submit" disabled={state === 'busy'} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#c8a96a] px-6 py-3 text-sm font-bold text-[#16120d] transition hover:bg-[#d8bb80] disabled:opacity-60">
                 {state === 'busy' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Store className="h-4 w-4" />} Send product details
               </button>

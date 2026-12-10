@@ -36,8 +36,8 @@ export const AuthPanel: React.FC<{ tone?: 'dark' | 'light'; title?: string; subt
   };
 
   const field = dark
-    ? 'mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder-white/35 focus:border-[#c8a96a] focus:outline-none'
-    : 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#b08d4f] focus:outline-none';
+    ? 'mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-base sm:text-sm text-white placeholder-white/35 focus:border-[#c8a96a] focus:outline-none'
+    : 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-[#b08d4f] focus:outline-none';
   const label = `block text-xs font-semibold ${dark ? 'text-white/70' : 'text-slate-700'}`;
   const muted = dark ? 'text-white/55' : 'text-slate-500';
   const primary = `flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-bold transition disabled:opacity-60 ${dark ? 'bg-[#c8a96a] text-[#16120d] hover:bg-[#d8bb80]' : 'bg-slate-900 text-white hover:bg-[#8a6a2f]'}`;

@@ -48,6 +48,8 @@ async function startServer() {
   );
   app.use(authMiddleware);
   app.use(express.json({ limit: '2mb' }));
+  // reading the body runs outside the sign-in context, so bind the signed-in user again afterwards
+  app.use(authMiddleware);
 
   serveUploads(app);
   serveMusicLibrary(app);
