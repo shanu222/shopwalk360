@@ -239,6 +239,29 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
           </div>
         </div>
 
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 text-xs">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Customer sign-in and emails</h2>
+            <p className="mt-1 text-slate-500">Customers and sellers sign in with Google or email through Firebase. Copy these from Firebase console → Project settings → Your apps → Web app (firebaseConfig).</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              ['firebase_api_key', 'Firebase apiKey', 'AIza…'],
+              ['firebase_auth_domain', 'Firebase authDomain', 'your-project.firebaseapp.com'],
+              ['firebase_project_id', 'Firebase projectId', 'your-project'],
+              ['firebase_app_id', 'Firebase appId', '1:123…:web:abc…'],
+              ['mail_from', 'Emails are sent from', 'ShopWalk 360 <orders@sustainablesolution360.com>'],
+              ['site_url', 'Store web address (used in emails)', 'https://www.shopwalk360.com'],
+            ].map(([key, labelText, ph]) => (
+              <div key={key}>
+                <label className="block font-semibold text-slate-700 mb-1">{labelText}</label>
+                <input value={settings[key] || ''} placeholder={ph} onChange={(e) => handleChange(key, e.target.value.trim())} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-[11px]" />
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-500">The sender address must be on a domain verified in your Resend account (RESEND_API_KEY on Railway). Without the Firebase values, customers can still sign in with a store email and password.</p>
+        </div>
+
         <button
           type="submit"
           disabled={saving}

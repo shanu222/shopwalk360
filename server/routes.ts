@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { db, hashPassword, verifyPassword, isLegacyHash } from './db.js';
 import { presenceStats } from './presence.js';
 import crypto from 'crypto';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { currentUserId, issueToken } from './auth.js';
 import { emailCustomer, mailConfigured, notifyAdmin, notifyAddress, sendInquiryEmail } from './mail.js';
 
@@ -96,41 +97,67 @@ apiRouter.post('/auth/register', (req: Request, res: Response) => {
   }
 });
 
-/** Public sign-in settings for the website (Google client id comes from GOOGLE_CLIENT_ID on the server). */
+const getSetting = (k: string) => String((db.prepare('SELECT value FROM website_settings WHERE key = ?').get(k) as any)?.value || '').trim();
+
+/** Firebase web settings from Admin → Settings → Customer sign-in (public by design). */
+function firebaseConfig() {
+  const c = {
+    apiKey: getSetting('firebase_api_key'),
+    authDomain: getSetting('firebase_auth_domain'),
+    projectId: getSetting('firebase_project_id'),
+    appId: getSetting('firebase_app_id'),
+  };
+  return c.apiKey && c.projectId ? { ...c, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com` } : null;
+}
+
 apiRouter.get('/auth/config', (_req: Request, res: Response) => {
-  res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' });
+  res.json({ firebase: firebaseConfig() });
 });
 
-/** Sign in or sign up with Google. The browser sends the ID token from Google's "Sign in with Google" button. */
-apiRouter.post('/auth/google', async (req: Request, res: Response) => {
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+
+/**
+ * Sign in or sign up with Firebase (Google or email). The browser sends Firebase's ID token; the server checks it
+ * and signs the person in to ShopWalk with a normal store account (created on first sign-in).
+ */
+apiRouter.post('/auth/firebase', async (req: Request, res: Response) => {
   try {
-    const clientId = process.env.GOOGLE_CLIENT_ID || '';
-    const credential = String(req.body?.credential || '');
-    if (!clientId) return res.status(503).json({ error: 'Google sign-in is not available right now. Please use email and password.' });
-    if (!credential) return res.status(400).json({ error: 'Google sign-in did not complete. Please try again.' });
-    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
-    const info: any = await r.json().catch(() => ({}));
-    const verified = info.email_verified === true || info.email_verified === 'true';
-    const issuerOk = info.iss === 'accounts.google.com' || info.iss === 'https://accounts.google.com';
-    if (!r.ok || info.aud !== clientId || !issuerOk || !verified || !info.email || Number(info.exp) * 1000 < Date.now()) {
-      return res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+    const cfg = firebaseConfig();
+    if (!cfg) return res.status(503).json({ error: 'Sign-in is not set up yet. Please try again later.' });
+    jwks ||= createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
+    let claims: any;
+    try {
+      ({ payload: claims } = await jwtVerify(String(req.body?.idToken || ''), jwks, {
+        issuer: `https://securetoken.google.com/${cfg.projectId}`,
+        audience: cfg.projectId,
+      }));
+    } catch {
+      return res.status(401).json({ error: 'Your sign-in has expired. Please sign in again.' });
     }
-    const email = String(info.email).toLowerCase();
+    const email = String(claims.email || '').toLowerCase();
+    const provider = claims.firebase?.sign_in_provider;
+    if (!email) return res.status(400).json({ error: 'Your account has no email address.' });
+    if (!claims.email_verified && provider !== 'google.com') return res.status(403).json({ error: 'Please confirm your email first.', code: 'verify_email' });
+
     let user = db.prepare('SELECT id, email, full_name, phone, role FROM users WHERE LOWER(email) = LOWER(?)').get(email) as any;
     if (user && (user.role === 'admin' || user.role === 'manager')) {
-      return res.status(403).json({ error: 'Staff accounts sign in with email and password.' });
+      return res.status(403).json({ error: 'Staff accounts sign in on the admin page.' });
     }
+    const name = String(req.body?.name || claims.name || email.split('@')[0]).replace(/\s+/g, ' ').trim().slice(0, 80);
+    const phone = String(req.body?.phone || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     if (!user) {
       const id = `u_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-      const name = String(info.name || email.split('@')[0]).slice(0, 80);
-      db.prepare(`INSERT INTO users (id, email, password_hash, full_name, phone, role) VALUES (?, ?, ?, ?, '', 'customer')`)
-        .run(id, email, hashPassword(crypto.randomBytes(24).toString('hex')), name);
+      db.prepare(`INSERT INTO users (id, email, password_hash, full_name, phone, role) VALUES (?, ?, ?, ?, ?, 'customer')`)
+        .run(id, email, hashPassword(crypto.randomBytes(24).toString('hex')), name, phone);
       db.prepare('INSERT INTO customer_profiles (id, user_id) VALUES (?, ?)').run(`cp_${id}`, id);
-      user = { id, email, full_name: name, phone: '', role: 'customer' };
+      user = { id, email, full_name: name, phone, role: 'customer' };
+    } else if (phone && !user.phone) {
+      db.prepare("UPDATE users SET phone = ?, updated_at = datetime('now') WHERE id = ?").run(phone, user.id);
+      user.phone = phone;
     }
     res.json({ token: issueToken(user.id), user: { id: user.id, email: user.email, full_name: user.full_name, phone: user.phone || '', role: user.role } });
   } catch (err: any) {
-    res.status(500).json({ error: 'Google sign-in failed. Please try again.' });
+    res.status(500).json({ error: 'Sign-in failed. Please try again.' });
   }
 });
 
@@ -901,7 +928,7 @@ apiRouter.patch('/admin/sell-offers/:id', requireAdmin, async (req: Request, res
   const tpl = SELLER_STATUS_EMAIL[status];
   let emailed = false;
   if (tpl && offer.status !== status) {
-    const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://www.shopwalk360.com').replace(/\/$/, '');
+    const siteUrl = (getSetting('site_url') || process.env.PUBLIC_SITE_URL || 'https://www.shopwalk360.com').replace(/\/$/, '');
     emailed = await emailCustomer(
       offer.email,
       tpl.subject(offer.product_name),

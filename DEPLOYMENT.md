@@ -98,10 +98,15 @@ Sellers get a confirmation after "Sell your product" and customers get an order 
 Use Admin → Settings → "Send test email" to check it.
 
 
-## Sign in with Google (customers and sellers)
+## Customer and seller sign-in (Firebase: Google + email)
 
-1. Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
-2. Authorised JavaScript origins: `https://shopwalk360.com`, `https://www.shopwalk360.com` (and the Vercel address if used). No redirect URI is needed.
-3. Railway variable: `GOOGLE_CLIENT_ID=<the client id>.apps.googleusercontent.com`. The button appears automatically once it is set.
+1. Firebase console → Add project (e.g. `shopwalk360`) → Build → Authentication → Get started.
+   Sign-in method: enable **Email/Password** and **Google**.
+2. Authentication → Settings → Authorized domains: add `shopwalk360.com`, `www.shopwalk360.com` and the Vercel address.
+3. Project settings → Your apps → Web (`</>`) → register → copy `apiKey`, `authDomain`, `projectId`, `appId`
+   into Admin → Settings → Customer sign-in and emails → Save.
 
-Sellers must sign in (Google or email) before "Sell your product". Marking an offer Accepted, Listed or Rejected in Admin → Settings emails the seller. Optional: `PUBLIC_SITE_URL=https://www.shopwalk360.com` (used in the "now live" email).
+Nothing is needed on Railway for sign-in: the server checks Firebase tokens with Google's public keys.
+Email accounts must confirm their address (Firebase sends the link). Older store accounts still sign in with
+their existing password. Sellers must sign in before "Sell your product"; marking an offer Accepted, Listed
+or Rejected in Admin emails the seller.

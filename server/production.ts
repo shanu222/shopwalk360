@@ -93,6 +93,14 @@ export function ensureStoreContact() {
     if (!(getSetting('notification_email') || '').includes('@')) setting('notification_email', NEW);
     setting('email_move_v2', '1');
   }
+  // Defaults for Admin → Settings; set once, then the admin's own values are kept.
+  if (getSetting('settings_defaults_v3') !== '1') {
+    if (!(getSetting('mail_from') || '').includes('@')) setting('mail_from', process.env.MAIL_FROM || 'ShopWalk 360 <orders@sustainablesolution360.com>');
+    if (!(getSetting('site_url') || '').startsWith('http')) setting('site_url', process.env.PUBLIC_SITE_URL || 'https://www.shopwalk360.com');
+    if (!(getSetting('notification_email') || '').includes('@')) setting('notification_email', NEW);
+    if (!(getSetting('contact_email') || '').includes('@')) setting('contact_email', NEW);
+    setting('settings_defaults_v3', '1');
+  }
 }
 
 /* ------------------------------------------------------------------ Cloudflare R2 media storage */

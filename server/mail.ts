@@ -46,7 +46,7 @@ async function send(opts: { to: string[]; subject: string; text: string; html: s
   const to = [...new Set(opts.to.map((a) => a.trim()).filter((a) => a.includes('@')))];
   if (!to.length) return;
   if (process.env.RESEND_API_KEY) {
-    const from = process.env.MAIL_FROM || 'ShopWalk 360 <orders@sustainablesolution360.com>';
+    const from = setting('mail_from') || process.env.MAIL_FROM || 'ShopWalk 360 <orders@sustainablesolution360.com>';
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },

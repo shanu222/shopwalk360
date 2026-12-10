@@ -62,7 +62,10 @@ window.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const d = await res.clone().json().catch(() => null);
     if (d?.token) setToken(d.token);
   }
-  if (url === '/api/auth/logout') setToken(null);
+  if (url === '/api/auth/logout') {
+    setToken(null);
+    import('./firebaseAuth').then((m) => m.signOutEverywhere()).catch(() => {});
+  }
   if (res.status === 401 && url === '/api/auth/me') setToken(null);
   return res;
 };
