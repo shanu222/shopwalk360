@@ -368,6 +368,27 @@ export function initDatabase() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS product_offers (
+      id TEXT PRIMARY KEY,
+      seller_name TEXT NOT NULL,
+      business_name TEXT,
+      seller_type TEXT NOT NULL DEFAULT 'Individual',
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      city TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      brand TEXT,
+      price INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      condition TEXT NOT NULL DEFAULT 'New',
+      description TEXT NOT NULL,
+      photos_link TEXT,
+      status TEXT NOT NULL DEFAULT 'New',
+      emailed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS inquiries (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -479,7 +500,7 @@ function seedInitialData() {
   insertSetting.run('store_tagline', 'Curated Quality Goods Direct from Certified Manufacturers');
   insertSetting.run('contact_phone', '+92 42 3578 9900');
   insertSetting.run('contact_whatsapp', '+92 300 1234567');
-  insertSetting.run('contact_email', 'info@shopwalk360.com');
+  insertSetting.run('contact_email', 'shahnawaz@sustainablesolution360.com');
   insertSetting.run('office_address', 'Level 4, Tricon Corporate Centre, Main Boulevard, Gulberg, Lahore, Pakistan');
   insertSetting.run('free_delivery_threshold', '3500');
   insertSetting.run('standard_shipping_rate', '220');

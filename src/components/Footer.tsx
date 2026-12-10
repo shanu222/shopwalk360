@@ -32,7 +32,7 @@ export const Footer: React.FC<FooterProps> = ({ categories, onSelectCategory, on
   };
 
   const linkCls = 'text-sm text-white/60 transition hover:text-white';
-  const storeEmail = s.contact_email || 'info@shopwalk360.com';
+  const storeEmail = s.contact_email || 'shahnawaz@sustainablesolution360.com';
   const contacts = [
     s.contact_phone && { icon: Phone, text: s.contact_phone, href: `tel:${s.contact_phone.replace(/\s/g, '')}` },
     s.contact_whatsapp && { icon: MessageCircle, text: `WhatsApp ${s.contact_whatsapp}`, href: `https://wa.me/${s.contact_whatsapp.replace(/\D/g, '')}` },

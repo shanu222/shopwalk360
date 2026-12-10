@@ -44,12 +44,12 @@ export const InformationalPages: React.FC<InformationalPagesProps> = ({ page, on
             <div className="mb-2 font-bold text-slate-900">Contact</div>
             {s.contact_phone && <div>Phone: {s.contact_phone}</div>}
             {s.contact_whatsapp && <div>WhatsApp: {s.contact_whatsapp}</div>}
-            <div>Email: {s.contact_email || 'info@shopwalk360.com'}</div>
+            <div>Email: {s.contact_email || 'shahnawaz@sustainablesolution360.com'}</div>
             {s.office_address && <div>Address: {s.office_address}</div>}
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="text-lg font-bold text-slate-900">Send an inquiry</h2>
-            <p className="mb-4 mt-1 text-sm text-slate-600">We reply from {s.contact_email || 'info@shopwalk360.com'}.</p>
+            <p className="mb-4 mt-1 text-sm text-slate-600">We reply from {s.contact_email || 'shahnawaz@sustainablesolution360.com'}.</p>
             <InquiryForm />
           </div>
         </div>

@@ -80,11 +80,19 @@ export function removeDemoData() {
   console.log('Demo data removed; store branded as ShopWalk 360.');
 }
 
-/** Public store address. Replaces a blank, Gmail, or old placeholder contact email. */
+/**
+ * Store email addresses. Runs once: moves the public contact email and the admin notification email to
+ * shahnawaz@sustainablesolution360.com (the shopwalk360.com mailbox is no longer active). After that the
+ * admin can change either address any time in Admin → Settings.
+ */
 export function ensureStoreContact() {
-  const current = (getSetting('contact_email') || '').trim();
-  const replace = !current || /@gmail\.com$/i.test(current) || current.toLowerCase() === 'support@auracommerce.pk';
-  if (replace) setting('contact_email', 'info@shopwalk360.com');
+  const NEW = 'shahnawaz@sustainablesolution360.com';
+  if (getSetting('email_move_v2') !== '1') {
+    const current = (getSetting('contact_email') || '').trim().toLowerCase();
+    if (!current || current.endsWith('@shopwalk360.com') || current.endsWith('@gmail.com') || current === 'support@auracommerce.pk') setting('contact_email', NEW);
+    if (!(getSetting('notification_email') || '').includes('@')) setting('notification_email', NEW);
+    setting('email_move_v2', '1');
+  }
 }
 
 /* ------------------------------------------------------------------ Cloudflare R2 media storage */

@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Store } from 'lucide-react';
+import { SellProductModal } from './SellProductModal';
 import { EntranceMusic } from './MusicControl';
 
 interface Props {
@@ -88,7 +89,9 @@ const Tiles3D: React.FC = () => (
 );
 
 /** First screen of the website: choose the 3D store or the 2D online store */
-export const StoreEntrance: React.FC<Props> = ({ onChoose }) => (
+export const StoreEntrance: React.FC<Props> = ({ onChoose }) => {
+  const [selling, setSelling] = useState(false);
+  return (
   <div className="relative min-h-[100dvh] overflow-hidden bg-[#0d0b09] text-white">
     {/* backdrop */}
     <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -138,7 +141,21 @@ export const StoreEntrance: React.FC<Props> = ({ onChoose }) => (
         </TiltCard>
       </div>
 
+      <button
+        onClick={() => setSelling(true)}
+        className="group flex w-full max-w-3xl items-center gap-4 rounded-2xl border border-[#c8a96a]/30 bg-white/[0.04] px-5 py-4 text-left transition hover:border-[#c8a96a]/60 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#c8a96a]/40"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#c8a96a]/15 text-[#e2c88f]"><Store className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-white">Sell your product</span>
+          <span className="block text-sm text-white/55">Have a product or brand? Send us the details to be listed in ShopWalk 360.</span>
+        </span>
+        <ArrowRight className="h-5 w-5 shrink-0 text-[#e2c88f] transition group-hover:translate-x-1" />
+      </button>
+
       <EntranceMusic />
     </div>
+    {selling && <SellProductModal onClose={() => setSelling(false)} />}
   </div>
-);
+  );
+};

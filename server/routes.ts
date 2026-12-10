@@ -3,7 +3,7 @@ import { db, hashPassword, verifyPassword, isLegacyHash } from './db.js';
 import { presenceStats } from './presence.js';
 import crypto from 'crypto';
 import { currentUserId, issueToken } from './auth.js';
-import { mailConfigured, sendInquiryEmail, STORE_EMAIL } from './mail.js';
+import { mailConfigured, notifyAdmin, notifyAddress, sendInquiryEmail } from './mail.js';
 
 export const apiRouter = Router();
 
@@ -482,6 +482,21 @@ apiRouter.post('/checkout', (req: Request, res: Response) => {
   try {
     const result = executeOrder();
     res.json({ success: true, order: result });
+    // Tell the admin (does not delay or affect the customer's order).
+    const r = result as any;
+    notifyAdmin(
+      `New order ${r.order_number}: PKR ${Number(r.total_amount).toLocaleString('en-PK')}`,
+      `New order ${r.order_number}`,
+      [
+        ['Customer', r.customer_name],
+        ['Phone', r.customer_phone],
+        ['Address', `${r.shipping_address}, ${r.city}`],
+        ['Payment', `${r.payment_method} (${r.payment_status})`],
+        ['Items', (r.items || []).map((i: any) => `${i.quantity} × ${i.product_name} = PKR ${Number(i.total_price).toLocaleString('en-PK')}`).join('\n')],
+        ['Total', `PKR ${Number(r.total_amount).toLocaleString('en-PK')}`],
+      ],
+      'Open Admin → Orders to process it.',
+    ).catch(() => {});
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
@@ -609,22 +624,80 @@ apiRouter.post('/inquiries', async (req: Request, res: Response) => {
     inquiryHits.set(ip, recent);
 
     const id = `inq_${Date.now()}`;
-    let emailed = 0;
-    if (mailConfigured()) {
-      try {
-        const contact = (db.prepare("SELECT value FROM website_settings WHERE key = 'contact_email'").get() as { value?: string } | undefined)?.value;
-        await sendInquiryEmail({ name, email, phone, topic, message }, contact);
-        emailed = 1;
-      } catch (err) {
-        console.error('Inquiry email failed:', err);
-      }
-    } else {
-      console.warn(`Inquiry saved but SMTP_PASS is not set. Messages should go to ${STORE_EMAIL}.`);
-    }
+    const emailed = (await sendInquiryEmail({ name, email, phone, topic, message })) ? 1 : 0;
     db.prepare('INSERT INTO inquiries (id, name, email, phone, topic, message, emailed) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, name, email, phone, topic, message, emailed);
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// --- SELL YOUR PRODUCT (supplier / seller offers) ---
+const OFFER_CATEGORIES = ['Fashion & clothing', 'Shoes & bags', 'Watches & jewellery', 'Beauty & personal care', 'Electronics & gadgets', 'Home & kitchen', 'Sports & fitness', 'Kids & toys', 'Food & grocery', 'Other'];
+const offerHits = new Map<string, number[]>();
+const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+apiRouter.post('/sell-offers', async (req: Request, res: Response) => {
+  try {
+    const b = req.body || {};
+    if (b.website) return res.json({ success: true }); // honeypot
+    const offer = {
+      seller_name: clean(b.seller_name, 80),
+      business_name: clean(b.business_name, 100),
+      seller_type: b.seller_type === 'Business' ? 'Business' : 'Individual',
+      email: clean(b.email, 120),
+      phone: clean(b.phone, 30),
+      city: clean(b.city, 60),
+      product_name: clean(b.product_name, 120),
+      category: OFFER_CATEGORIES.includes(b.category) ? b.category : 'Other',
+      brand: clean(b.brand, 60),
+      price: Math.round(Number(String(b.price ?? '').replace(/[^0-9.]/g, '')) || 0),
+      quantity: Math.round(Number(String(b.quantity ?? '').replace(/[^0-9]/g, '')) || 0),
+      condition: b.condition === 'Used' ? 'Used' : 'New',
+      description: String(b.description ?? '').trim().slice(0, 2000),
+      photos_link: clean(b.photos_link, 300),
+    };
+    if (offer.seller_name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(offer.email) || offer.phone.replace(/\D/g, '').length < 10 || offer.city.length < 2 || offer.product_name.length < 2 || offer.price <= 0 || offer.quantity <= 0 || offer.description.length < 10) {
+      return res.status(400).json({ error: 'Please fill in every required field: your name, email, phone, city, product name, price, quantity and a short description.' });
+    }
+    if (offer.photos_link && !/^https?:\/\//i.test(offer.photos_link)) offer.photos_link = `https://${offer.photos_link}`;
+    const ip = String(req.ip || 'local');
+    const now = Date.now();
+    const recent = (offerHits.get(ip) || []).filter((t) => now - t < 60 * 60 * 1000);
+    if (recent.length >= 5) return res.status(429).json({ error: 'Please wait a while before sending another product.' });
+    recent.push(now);
+    offerHits.set(ip, recent);
+
+    const id = `offer_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    db.prepare(`INSERT INTO product_offers (id, seller_name, business_name, seller_type, email, phone, city, product_name, category, brand, price, quantity, condition, description, photos_link)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, offer.seller_name, offer.business_name, offer.seller_type, offer.email, offer.phone, offer.city, offer.product_name, offer.category,
+      offer.brand, offer.price, offer.quantity, offer.condition, offer.description, offer.photos_link,
+    );
+    const emailed = await notifyAdmin(
+      `New product to sell: ${offer.product_name} (PKR ${offer.price.toLocaleString('en-PK')})`,
+      `${offer.seller_name} wants to sell a product on ShopWalk 360`,
+      [
+        ['Product', offer.product_name],
+        ['Category', offer.category],
+        ['Brand', offer.brand],
+        ['Price', `PKR ${offer.price.toLocaleString('en-PK')}`],
+        ['Quantity', String(offer.quantity)],
+        ['Condition', offer.condition],
+        ['Description', offer.description],
+        ['Photos', offer.photos_link],
+        ['Seller', `${offer.seller_name}${offer.business_name ? ` (${offer.business_name})` : ''}, ${offer.seller_type}`],
+        ['Phone / WhatsApp', offer.phone],
+        ['Email', offer.email],
+        ['City', offer.city],
+      ],
+      'Reply to this email to contact the seller. All offers are also listed in Admin → Settings → Product offers.',
+      offer.email,
+    );
+    if (emailed) db.prepare('UPDATE product_offers SET emailed = 1 WHERE id = ?').run(id);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Could not send your product right now. Please try again.' });
   }
 });
 
@@ -713,6 +786,31 @@ apiRouter.get('/admin/inquiries', requireAdmin, (_req: Request, res: Response) =
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
+});
+
+apiRouter.get('/admin/sell-offers', requireAdmin, (_req: Request, res: Response) => {
+  try {
+    res.json({ offers: db.prepare('SELECT * FROM product_offers ORDER BY created_at DESC LIMIT 200').all() });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+apiRouter.patch('/admin/sell-offers/:id', requireAdmin, (req: Request, res: Response) => {
+  const status = ['New', 'Contacted', 'Accepted', 'Rejected'].includes(req.body?.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ error: 'Unknown status.' });
+  db.prepare('UPDATE product_offers SET status = ? WHERE id = ?').run(status, req.params.id);
+  res.json({ success: true });
+});
+apiRouter.delete('/admin/sell-offers/:id', requireAdmin, (req: Request, res: Response) => {
+  db.prepare('DELETE FROM product_offers WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+/** Sends a test email to the notification address. */
+apiRouter.post('/admin/test-email', requireAdmin, async (_req: Request, res: Response) => {
+  if (!mailConfigured()) return res.status(400).json({ error: 'Email is not set up on the server. Add RESEND_API_KEY (or SMTP settings) on Railway.' });
+  const ok = await notifyAdmin('ShopWalk 360 test email', 'Email notifications are working', [['Sent to', notifyAddress()]], 'New orders, inquiries and product offers will arrive here.');
+  if (!ok) return res.status(502).json({ error: 'The email could not be sent. Check the server logs and your Resend or SMTP settings.' });
+  res.json({ success: true, to: notifyAddress() });
 });
 
 // 1. Dashboard Overview with Real Financial Calculations
@@ -1647,7 +1745,9 @@ apiRouter.get('/admin/settings', (req: Request, res: Response) => {
   try {
     const rows = db.prepare('SELECT key, value FROM website_settings').all() as any[];
     const settings: Record<string, string> = {};
-    rows.forEach(r => { settings[r.key] = r.value; });
+    const admin = (db.prepare('SELECT role FROM users WHERE id = ?').get(currentUserId()) as any)?.role;
+    const isAdmin = admin === 'admin' || admin === 'manager';
+    rows.forEach(r => { if (isAdmin || r.key !== 'notification_email') settings[r.key] = r.value; });
     res.json({ settings });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

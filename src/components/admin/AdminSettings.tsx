@@ -130,8 +130,14 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Support email</label>
-              <input type="email" value={settings.contact_email || ''} placeholder="info@shopwalk360.com" onChange={(e) => handleChange('contact_email', e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              <label className="block font-semibold text-slate-700 mb-1">Support email (shown to customers)</label>
+              <input type="email" value={settings.contact_email || ''} placeholder="shahnawaz@sustainablesolution360.com" onChange={(e) => handleChange('contact_email', e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Notification email (admin only)</label>
+              <input type="email" value={settings.notification_email || ''} placeholder="shahnawaz@sustainablesolution360.com" onChange={(e) => handleChange('notification_email', e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl" />
+              <p className="mt-1 text-[11px] text-slate-500">New orders, customer messages and "Sell your product" offers are emailed here. Save, then use "Send test email".</p>
+              <TestEmailButton />
             </div>
             <div className="sm:col-span-2">
               <label className="block font-semibold text-slate-700 mb-1">About us (shown on the About page)</label>
@@ -243,9 +249,11 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
         </button>
       </form>
 
+      <ProductOffers />
+
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-sm font-bold text-slate-900">Customer inquiries</h2>
-        <p className="mt-1 text-xs text-slate-500">Messages sent from the store are delivered to info@shopwalk360.com and kept here.</p>
+        <p className="mt-1 text-xs text-slate-500">Messages sent from the store are emailed to your notification email and kept here.</p>
         {inquiries.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">No messages yet.</p>
         ) : (
@@ -263,6 +271,100 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({
           </ul>
         )}
       </div>
+    </div>
+  );
+};
+
+const TestEmailButton: React.FC = () => {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const r = await fetch('/api/admin/test-email', { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      setMsg(r.ok ? `Test email sent to ${d.to}. Check the inbox and Spam.` : d.error || 'The test email could not be sent.');
+    } catch {
+      setMsg('The test email could not be sent.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={run} disabled={busy} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        {busy ? 'Sending…' : 'Send test email'}
+      </button>
+      {msg && <span className="text-[11px] text-slate-600">{msg}</span>}
+    </div>
+  );
+};
+
+type Offer = {
+  id: string; seller_name: string; business_name?: string; seller_type: string; email: string; phone: string; city: string;
+  product_name: string; category: string; brand?: string; price: number; quantity: number; condition: string; description: string;
+  photos_link?: string; status: string; created_at: string;
+};
+const STATUS_STYLE: Record<string, string> = {
+  New: 'bg-blue-50 text-blue-700', Contacted: 'bg-amber-50 text-amber-700', Accepted: 'bg-emerald-50 text-emerald-700', Rejected: 'bg-slate-100 text-slate-500',
+};
+
+/** "Sell your product" offers from visitors. */
+const ProductOffers: React.FC = () => {
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const load = () => fetch('/api/admin/sell-offers').then((r) => (r.ok ? r.json() : { offers: [] })).then((d) => setOffers(d.offers || [])).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const setStatus = async (id: string, status: string) => {
+    setOffers((o) => o.map((x) => (x.id === id ? { ...x, status } : x)));
+    await fetch(`/api/admin/sell-offers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }).catch(() => {});
+  };
+  const remove = async (id: string) => {
+    if (!window.confirm('Delete this product offer?')) return;
+    await fetch(`/api/admin/sell-offers/${id}`, { method: 'DELETE' }).catch(() => {});
+    setOffers((o) => o.filter((x) => x.id !== id));
+  };
+  const fresh = offers.filter((o) => o.status === 'New').length;
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-bold text-slate-900">Product offers {fresh > 0 && <span className="ml-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{fresh} new</span>}</h2>
+        <button type="button" onClick={load} className="text-xs font-semibold text-blue-600 hover:underline">Refresh</button>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Products sent through "Sell your product" on the home page. Each one is also emailed to your notification email.</p>
+      {offers.length === 0 ? (
+        <p className="mt-4 text-sm text-slate-500">No product offers yet.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-slate-100">
+          {offers.map((o) => (
+            <li key={o.id} className="py-3 text-sm">
+              <button type="button" onClick={() => setOpen(open === o.id ? null : o.id)} className="flex w-full flex-wrap items-baseline justify-between gap-2 text-left">
+                <span className="font-semibold text-slate-900">{o.product_name} <span className="font-normal text-slate-500">· PKR {Number(o.price).toLocaleString('en-PK')} · {o.quantity} pcs</span></span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[o.status] || STATUS_STYLE.New}`}>{o.status}</span>
+              </button>
+              <div className="text-xs text-slate-500">{o.seller_name}{o.business_name ? ` (${o.business_name})` : ''} · {o.city} · {o.created_at}</div>
+              {open === o.id && (
+                <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    <div><b>Category:</b> {o.category}</div>
+                    <div><b>Brand:</b> {o.brand || '—'}</div>
+                    <div><b>Condition:</b> {o.condition}</div>
+                    <div><b>Seller:</b> {o.seller_type}</div>
+                    <div><b>Phone:</b> <a className="text-blue-600" href={`https://wa.me/${o.phone.replace(/\D/g, '').replace(/^0/, '92')}`} target="_blank" rel="noreferrer">{o.phone}</a></div>
+                    <div><b>Email:</b> <a className="text-blue-600" href={`mailto:${o.email}?subject=${encodeURIComponent(`Your product on ShopWalk 360: ${o.product_name}`)}`}>{o.email}</a></div>
+                  </div>
+                  <p className="whitespace-pre-wrap">{o.description}</p>
+                  {o.photos_link && <a className="inline-block font-semibold text-blue-600" href={o.photos_link} target="_blank" rel="noreferrer noopener">Open photos</a>}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {['New', 'Contacted', 'Accepted', 'Rejected'].map((st) => (
+                      <button key={st} type="button" onClick={() => setStatus(o.id, st)} className={`rounded-lg border px-2.5 py-1 font-semibold ${o.status === st ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-700 hover:bg-white'}`}>{st}</button>
+                    ))}
+                    <button type="button" onClick={() => remove(o.id)} className="ml-auto rounded-lg px-2.5 py-1 font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

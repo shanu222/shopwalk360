@@ -3,7 +3,7 @@ import { Check, Send } from 'lucide-react';
 
 const TOPICS = ['General inquiry', 'Product question', 'Order help', 'Delivery', 'Returns'];
 
-/** Customer message to info@shopwalk360.com. `tone` matches the surrounding surface. */
+/** Customer message to the store's notification inbox. `tone` matches the surrounding surface. */
 export const InquiryForm: React.FC<{ tone?: 'dark' | 'light' }> = ({ tone = 'light' }) => {
   const dark = tone === 'dark';
   const [form, setForm] = useState({ name: '', email: '', phone: '', topic: TOPICS[0], message: '', website: '' });
@@ -25,14 +25,14 @@ export const InquiryForm: React.FC<{ tone?: 'dark' | 'light' }> = ({ tone = 'lig
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
         setState('error');
-        setError(data.error || 'Could not send your message. Please email info@shopwalk360.com.');
+        setError(data.error || 'Could not send your message. Please try again in a moment.');
         return;
       }
       setState('done');
       setForm({ name: '', email: '', phone: '', topic: TOPICS[0], message: '', website: '' });
     } catch {
       setState('error');
-      setError('Could not send your message. Please email info@shopwalk360.com.');
+      setError('Could not send your message. Please try again in a moment.');
     }
   };
 
@@ -40,7 +40,7 @@ export const InquiryForm: React.FC<{ tone?: 'dark' | 'light' }> = ({ tone = 'lig
     return (
       <div className={`flex items-start gap-3 rounded-2xl border p-5 text-sm ${dark ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
         <Check className="mt-0.5 h-5 w-5 shrink-0" />
-        <p>Message received. We will reply to your email from info@shopwalk360.com.</p>
+        <p>Message received. We will reply to your email soon.</p>
       </div>
     );
   }

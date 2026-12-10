@@ -79,3 +79,18 @@ Outgoing mail uses SSL on port 465 (port 587 also works if you set `SMTP_PORT` t
 - The backend always accepts requests from `https://www.shopwalk360.com` and `https://shopwalk360.com`; keep any other origins (e.g. `https://shopwalk360.vercel.app`) in `CORS_ORIGINS`.
 - Cloudflare R2 → bucket → CORS: add `https://www.shopwalk360.com` and `https://shopwalk360.com` to `AllowedOrigins`.
 - Optional API subdomain: in Railway → Settings → Networking → Custom Domain add `api.shopwalk360.com`, create the CNAME Railway shows in Namecheap, then set `VITE_API_URL` (Vercel) and `PUBLIC_API_URL` (Railway) to `https://api.shopwalk360.com` and redeploy both.
+
+
+## Email notifications (orders, customer messages, "Sell your product")
+
+Notifications go to the **Notification email** in Admin → Settings (default `shahnawaz@sustainablesolution360.com`).
+The server sends with Resend if `RESEND_API_KEY` is set, otherwise with SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`).
+
+Railway variables for Resend:
+
+```
+RESEND_API_KEY=re_...            # from the Resend account where sustainablesolution360.com is verified
+MAIL_FROM=ShopWalk 360 <shopwalk@sustainablesolution360.com>
+```
+
+Use Admin → Settings → "Send test email" to check it.

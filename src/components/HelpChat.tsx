@@ -37,7 +37,7 @@ export const HelpChat: React.FC = () => {
           <div className="mb-3 flex items-center justify-between">
             <div>
               <div className="text-sm font-bold">Help</div>
-              <div className="text-[11px] text-slate-500">We reply from info@shopwalk360.com</div>
+              <div className="text-[11px] text-slate-500">We reply by email</div>
             </div>
             <button type="button" aria-label="Close help" onClick={() => setOpen(false)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
               <X className="h-4 w-4" />
