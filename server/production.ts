@@ -101,6 +101,17 @@ export function ensureStoreContact() {
     if (!(getSetting('contact_email') || '').includes('@')) setting('contact_email', NEW);
     setting('settings_defaults_v3', '1');
   }
+  // Firebase web settings for customer/seller sign-in (public values; the admin can change them).
+  if (getSetting('settings_defaults_v4') !== '1') {
+    const fb: Record<string, string> = {
+      firebase_api_key: 'AIzaSyA449TSgDeE_GzTlMuBKpqC63pUWQiI8us',
+      firebase_auth_domain: 'shopwalk360.firebaseapp.com',
+      firebase_project_id: 'shopwalk360',
+      firebase_app_id: '1:926239834868:web:1ccb72503b22cf724d94a1',
+    };
+    for (const [k, v] of Object.entries(fb)) if (!(getSetting(k) || '').trim()) setting(k, v);
+    setting('settings_defaults_v4', '1');
+  }
 }
 
 /* ------------------------------------------------------------------ Cloudflare R2 media storage */
