@@ -6,7 +6,15 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|decoders/|brand/|favicon|site\\.webmanifest|robots\\.txt|sitemap\\.xml|google[0-9a-z]+\\.html).*)",
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/((?!assets/|decoders/|brand/|favicon|privacy\\.html|terms\\.html|site\\.webmanifest|robots\\.txt|sitemap\\.xml|google[0-9a-z]+\\.html).*)",
       "destination": "/index.html"
     }
   ],

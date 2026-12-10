@@ -99,7 +99,7 @@ export const Footer: React.FC<FooterProps> = ({ categories, onSelectCategory, on
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-white/40 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} ShopWalk 360. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} ShopWalk 360. All rights reserved. <a href="/privacy" className="underline-offset-2 hover:underline">Privacy</a> · <a href="/terms" className="underline-offset-2 hover:underline">Terms</a></span>
           <span>Prices in PKR · Secure checkout</span>
         </div>
       </div>
