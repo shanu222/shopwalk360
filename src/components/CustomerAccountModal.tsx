@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ProductImage } from './ProductImage';
 import { X, User as UserIcon, Package, Heart, LogOut, CheckCircle2, AlertCircle, ShoppingBag, ArrowRight } from 'lucide-react';
 import { User, Order, Product } from '../types';
+import { GoogleSignInButton } from './GoogleSignIn';
 
 interface CustomerAccountModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   const [phone, setPhone] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [hasGoogle, setHasGoogle] = useState(false);
 
   // Orders
   const [orders, setOrders] = useState<Order[]>([]);
@@ -184,6 +186,11 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
                   <span>{authError}</span>
                 </div>
               )}
+
+              <div className="mb-4">
+                <GoogleSignInButton onSuccess={(u) => { onLoginSuccess(u); setActiveTab('orders'); }} onError={setAuthError} onAvailable={setHasGoogle} />
+              </div>
+              {hasGoogle && <div className="mb-4 flex items-center gap-3 text-[11px] text-slate-400"><span className="h-px flex-1 bg-slate-200" />or with email<span className="h-px flex-1 bg-slate-200" /></div>}
 
               <form onSubmit={handleAuthSubmit} className="space-y-3">
                 {isRegisterMode && (

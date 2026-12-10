@@ -304,7 +304,7 @@ type Offer = {
   photos_link?: string; status: string; created_at: string;
 };
 const STATUS_STYLE: Record<string, string> = {
-  New: 'bg-blue-50 text-blue-700', Contacted: 'bg-amber-50 text-amber-700', Accepted: 'bg-emerald-50 text-emerald-700', Rejected: 'bg-slate-100 text-slate-500',
+  New: 'bg-blue-50 text-blue-700', Contacted: 'bg-amber-50 text-amber-700', Accepted: 'bg-emerald-50 text-emerald-700', Listed: 'bg-emerald-600 text-white', Rejected: 'bg-slate-100 text-slate-500',
 };
 
 /** "Sell your product" offers from visitors. */
@@ -313,9 +313,15 @@ const ProductOffers: React.FC = () => {
   const [open, setOpen] = useState<string | null>(null);
   const load = () => fetch('/api/admin/sell-offers').then((r) => (r.ok ? r.json() : { offers: [] })).then((d) => setOffers(d.offers || [])).catch(() => {});
   useEffect(() => { load(); }, []);
+  const [note, setNote] = useState('');
   const setStatus = async (id: string, status: string) => {
     setOffers((o) => o.map((x) => (x.id === id ? { ...x, status } : x)));
-    await fetch(`/api/admin/sell-offers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }).catch(() => {});
+    setNote('');
+    try {
+      const r = await fetch(`/api/admin/sell-offers/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const d = await r.json().catch(() => ({}));
+      if (['Accepted', 'Listed', 'Rejected'].includes(status)) setNote(d.emailed ? 'The seller has been emailed.' : 'Status saved. The seller email could not be sent (check email settings).');
+    } catch { /* ignore */ }
   };
   const remove = async (id: string) => {
     if (!window.confirm('Delete this product offer?')) return;
@@ -329,7 +335,8 @@ const ProductOffers: React.FC = () => {
         <h2 className="text-sm font-bold text-slate-900">Product offers {fresh > 0 && <span className="ml-1 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{fresh} new</span>}</h2>
         <button type="button" onClick={load} className="text-xs font-semibold text-blue-600 hover:underline">Refresh</button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Products sent through "Sell your product" on the home page. Each one is also emailed to your notification email.</p>
+      <p className="mt-1 text-xs text-slate-500">Products sent through "Sell your product" on the home page. Each one is also emailed to your notification email. Marking an offer <b>Accepted</b>, <b>Listed</b> (placed in the store) or <b>Rejected</b> emails the seller.</p>
+      {note && <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">{note}</p>}
       {offers.length === 0 ? (
         <p className="mt-4 text-sm text-slate-500">No product offers yet.</p>
       ) : (
@@ -354,8 +361,8 @@ const ProductOffers: React.FC = () => {
                   <p className="whitespace-pre-wrap">{o.description}</p>
                   {o.photos_link && <a className="inline-block font-semibold text-blue-600" href={o.photos_link} target="_blank" rel="noreferrer noopener">Open photos</a>}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {['New', 'Contacted', 'Accepted', 'Rejected'].map((st) => (
-                      <button key={st} type="button" onClick={() => setStatus(o.id, st)} className={`rounded-lg border px-2.5 py-1 font-semibold ${o.status === st ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-700 hover:bg-white'}`}>{st}</button>
+                    {['New', 'Contacted', 'Accepted', 'Listed', 'Rejected'].map((st) => (
+                      <button key={st} type="button" onClick={() => setStatus(o.id, st)} className={`rounded-lg border px-2.5 py-1 font-semibold ${o.status === st ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-700 hover:bg-white'}`}>{st === 'Listed' ? 'Listed in store' : st}</button>
                     ))}
                     <button type="button" onClick={() => remove(o.id)} className="ml-auto rounded-lg px-2.5 py-1 font-semibold text-rose-600 hover:bg-rose-50">Delete</button>
                   </div>

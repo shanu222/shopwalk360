@@ -96,6 +96,44 @@ apiRouter.post('/auth/register', (req: Request, res: Response) => {
   }
 });
 
+/** Public sign-in settings for the website (Google client id comes from GOOGLE_CLIENT_ID on the server). */
+apiRouter.get('/auth/config', (_req: Request, res: Response) => {
+  res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || '' });
+});
+
+/** Sign in or sign up with Google. The browser sends the ID token from Google's "Sign in with Google" button. */
+apiRouter.post('/auth/google', async (req: Request, res: Response) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID || '';
+    const credential = String(req.body?.credential || '');
+    if (!clientId) return res.status(503).json({ error: 'Google sign-in is not available right now. Please use email and password.' });
+    if (!credential) return res.status(400).json({ error: 'Google sign-in did not complete. Please try again.' });
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    const info: any = await r.json().catch(() => ({}));
+    const verified = info.email_verified === true || info.email_verified === 'true';
+    const issuerOk = info.iss === 'accounts.google.com' || info.iss === 'https://accounts.google.com';
+    if (!r.ok || info.aud !== clientId || !issuerOk || !verified || !info.email || Number(info.exp) * 1000 < Date.now()) {
+      return res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+    }
+    const email = String(info.email).toLowerCase();
+    let user = db.prepare('SELECT id, email, full_name, phone, role FROM users WHERE LOWER(email) = LOWER(?)').get(email) as any;
+    if (user && (user.role === 'admin' || user.role === 'manager')) {
+      return res.status(403).json({ error: 'Staff accounts sign in with email and password.' });
+    }
+    if (!user) {
+      const id = `u_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+      const name = String(info.name || email.split('@')[0]).slice(0, 80);
+      db.prepare(`INSERT INTO users (id, email, password_hash, full_name, phone, role) VALUES (?, ?, ?, ?, '', 'customer')`)
+        .run(id, email, hashPassword(crypto.randomBytes(24).toString('hex')), name);
+      db.prepare('INSERT INTO customer_profiles (id, user_id) VALUES (?, ?)').run(`cp_${id}`, id);
+      user = { id, email, full_name: name, phone: '', role: 'customer' };
+    }
+    res.json({ token: issueToken(user.id), user: { id: user.id, email: user.email, full_name: user.full_name, phone: user.phone || '', role: user.role } });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Google sign-in failed. Please try again.' });
+  }
+});
+
 apiRouter.post('/auth/logout', (req: Request, res: Response) => {
   // tokens are stateless; the browser discards its token
   res.json({ success: true });
@@ -485,8 +523,8 @@ apiRouter.post('/checkout', (req: Request, res: Response) => {
     // Tell the admin (does not delay or affect the customer's order).
     const r = result as any;
     notifyAdmin(
-      `New order ${r.order_number}: PKR ${Number(r.total_amount).toLocaleString('en-PK')}`,
-      `New order ${r.order_number}`,
+      `New order ${r.order_number}: process and deliver (PKR ${Number(r.total_amount).toLocaleString('en-PK')})`,
+      `New order ${r.order_number} placed: please process and deliver it`,
       [
         ['Customer', r.customer_name],
         ['Phone', r.customer_phone],
@@ -501,8 +539,8 @@ apiRouter.post('/checkout', (req: Request, res: Response) => {
     const customerEmail = String(req.body?.customer_email || '').trim();
     emailCustomer(
       customerEmail,
-      `Your ShopWalk 360 order ${r.order_number}`,
-      `Thank you for your order, ${String(r.customer_name || '').split(' ')[0]}`,
+      `Order placed: ${r.order_number}`,
+      `Your order has been placed, ${String(r.customer_name || '').split(' ')[0]}`,
       [
         ['Order number', r.order_number],
         ['Items', (r.items || []).map((i: any) => `${i.quantity} × ${i.product_name}`).join('\n')],
@@ -510,7 +548,7 @@ apiRouter.post('/checkout', (req: Request, res: Response) => {
         ['Payment', r.payment_method],
         ['Deliver to', `${r.shipping_address}, ${r.city}`],
       ],
-      'You can track your order on the ShopWalk 360 website with your order number and phone. Questions? Just reply to this email.',
+      "Thank you for shopping with ShopWalk 360. We're preparing your order and will contact you before delivery. You can track it on our website with your order number and phone. Questions? Just reply to this email.",
     ).catch(() => {});
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -656,6 +694,10 @@ apiRouter.post('/sell-offers', async (req: Request, res: Response) => {
   try {
     const b = req.body || {};
     if (b.website) return res.json({ success: true }); // honeypot
+    const account = db.prepare('SELECT id, email, full_name FROM users WHERE id = ?').get(currentUserId()) as any;
+    if (!account) return res.status(401).json({ error: 'Please sign in to send your product.' });
+    b.email = account.email;
+    if (!b.seller_name) b.seller_name = account.full_name;
     const offer = {
       seller_name: clean(b.seller_name, 80),
       business_name: clean(b.business_name, 100),
@@ -684,9 +726,9 @@ apiRouter.post('/sell-offers', async (req: Request, res: Response) => {
     offerHits.set(ip, recent);
 
     const id = `offer_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    db.prepare(`INSERT INTO product_offers (id, seller_name, business_name, seller_type, email, phone, city, product_name, category, brand, price, quantity, condition, description, photos_link)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      id, offer.seller_name, offer.business_name, offer.seller_type, offer.email, offer.phone, offer.city, offer.product_name, offer.category,
+    db.prepare(`INSERT INTO product_offers (id, user_id, seller_name, business_name, seller_type, email, phone, city, product_name, category, brand, price, quantity, condition, description, photos_link)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      id, account.id, offer.seller_name, offer.business_name, offer.seller_type, offer.email, offer.phone, offer.city, offer.product_name, offer.category,
       offer.brand, offer.price, offer.quantity, offer.condition, offer.description, offer.photos_link,
     );
     const emailed = await notifyAdmin(
@@ -728,6 +770,14 @@ apiRouter.post('/sell-offers', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(500).json({ error: 'Could not send your product right now. Please try again.' });
   }
+});
+
+/** The signed-in seller's own product offers and their status. */
+apiRouter.get('/sell-offers/mine', (_req: Request, res: Response) => {
+  const uid = currentUserId();
+  if (!uid) return res.status(401).json({ error: 'Please sign in.' });
+  const offers = db.prepare('SELECT id, product_name, price, quantity, status, created_at FROM product_offers WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').all(uid);
+  res.json({ offers });
 });
 
 // --- NEWSLETTER ---
@@ -824,11 +874,48 @@ apiRouter.get('/admin/sell-offers', requireAdmin, (_req: Request, res: Response)
     res.status(500).json({ error: err.message });
   }
 });
-apiRouter.patch('/admin/sell-offers/:id', requireAdmin, (req: Request, res: Response) => {
-  const status = ['New', 'Contacted', 'Accepted', 'Rejected'].includes(req.body?.status) ? req.body.status : null;
+const SELLER_STATUS_EMAIL: Record<string, { subject: (p: string) => string; title: string; note: string }> = {
+  Accepted: {
+    subject: (p) => `Good news: ShopWalk 360 wants to sell your ${p}`,
+    title: 'Your product has been accepted',
+    note: 'Our team will contact you to agree the price, stock and delivery to our store. Reply to this email if you have any questions.',
+  },
+  Listed: {
+    subject: (p) => `Your ${p} is now live on ShopWalk 360`,
+    title: 'Your product is now placed in our store',
+    note: 'Customers can now find and buy it in the ShopWalk 360 online and 3D store. We will let you know about orders and restocking.',
+  },
+  Rejected: {
+    subject: (p) => `About your product: ${p}`,
+    title: 'Thank you for your interest',
+    note: "We are not able to take this product right now. You are welcome to send other products any time. Reply to this email if you'd like to know more.",
+  },
+};
+
+apiRouter.patch('/admin/sell-offers/:id', requireAdmin, async (req: Request, res: Response) => {
+  const status = ['New', 'Contacted', 'Accepted', 'Listed', 'Rejected'].includes(req.body?.status) ? req.body.status : null;
   if (!status) return res.status(400).json({ error: 'Unknown status.' });
+  const offer = db.prepare('SELECT * FROM product_offers WHERE id = ?').get(req.params.id) as any;
+  if (!offer) return res.status(404).json({ error: 'Offer not found.' });
   db.prepare('UPDATE product_offers SET status = ? WHERE id = ?').run(status, req.params.id);
-  res.json({ success: true });
+  const tpl = SELLER_STATUS_EMAIL[status];
+  let emailed = false;
+  if (tpl && offer.status !== status) {
+    const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://www.shopwalk360.com').replace(/\/$/, '');
+    emailed = await emailCustomer(
+      offer.email,
+      tpl.subject(offer.product_name),
+      `${tpl.title}, ${String(offer.seller_name).split(' ')[0]}`,
+      [
+        ['Product', offer.product_name],
+        ['Your price', `PKR ${Number(offer.price).toLocaleString('en-PK')}`],
+        ['Status', status === 'Listed' ? 'Live in the store' : status],
+        ...(status === 'Listed' ? [['Store', siteUrl] as [string, string]] : []),
+      ],
+      tpl.note,
+    );
+  }
+  res.json({ success: true, emailed });
 });
 apiRouter.delete('/admin/sell-offers/:id', requireAdmin, (req: Request, res: Response) => {
   db.prepare('DELETE FROM product_offers WHERE id = ?').run(req.params.id);

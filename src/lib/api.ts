@@ -57,8 +57,10 @@ window.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const token = getToken();
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
   const res = await nativeFetch(`${API_BASE}${url}`, { ...init, headers });
-  if (/^\/api\/auth\/(login|register)$/.test(url) && res.ok) {
-    res.clone().json().then((d) => d?.token && setToken(d.token)).catch(() => {});
+  if (/^\/api\/auth\/(login|register|google)$/.test(url) && res.ok) {
+    // stored before the caller sees the response, so the next request is already signed in
+    const d = await res.clone().json().catch(() => null);
+    if (d?.token) setToken(d.token);
   }
   if (url === '/api/auth/logout') setToken(null);
   if (res.status === 401 && url === '/api/auth/me') setToken(null);

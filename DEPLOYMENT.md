@@ -96,3 +96,12 @@ MAIL_FROM=ShopWalk 360 <orders@sustainablesolution360.com>
 Sellers get a confirmation after "Sell your product" and customers get an order confirmation, both from `MAIL_FROM`; their replies go to the Support email in Admin → Settings.
 
 Use Admin → Settings → "Send test email" to check it.
+
+
+## Sign in with Google (customers and sellers)
+
+1. Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+2. Authorised JavaScript origins: `https://shopwalk360.com`, `https://www.shopwalk360.com` (and the Vercel address if used). No redirect URI is needed.
+3. Railway variable: `GOOGLE_CLIENT_ID=<the client id>.apps.googleusercontent.com`. The button appears automatically once it is set.
+
+Sellers must sign in (Google or email) before "Sell your product". Marking an offer Accepted, Listed or Rejected in Admin → Settings emails the seller. Optional: `PUBLIC_SITE_URL=https://www.shopwalk360.com` (used in the "now live" email).

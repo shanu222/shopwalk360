@@ -370,6 +370,7 @@ export function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS product_offers (
       id TEXT PRIMARY KEY,
+      user_id TEXT,
       seller_name TEXT NOT NULL,
       business_name TEXT,
       seller_type TEXT NOT NULL DEFAULT 'Individual',
@@ -456,6 +457,7 @@ export function initDatabase() {
       // column already exists
     }
   };
+  safeAddColumn('product_offers', 'user_id', 'TEXT');
   safeAddColumn('store_departments', 'portal_x', 'REAL');
   safeAddColumn('store_departments', 'portal_z', 'REAL');
   safeAddColumn('store_departments', 'icon', 'TEXT');

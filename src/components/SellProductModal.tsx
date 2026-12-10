@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Loader2, Store, X } from 'lucide-react';
+import { Check, Loader2, LogOut, Store, X } from 'lucide-react';
+import type { User } from '../types';
+import { SellerSignIn } from './SellerSignIn';
 
 const CATEGORIES = ['Fashion & clothing', 'Shoes & bags', 'Watches & jewellery', 'Beauty & personal care', 'Electronics & gadgets', 'Home & kitchen', 'Sports & fitness', 'Kids & toys', 'Food & grocery', 'Other'];
 
@@ -14,6 +16,18 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [error, setError] = useState('');
   const set = (k: keyof typeof EMPTY, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [mine, setMine] = useState<{ id: string; product_name: string; price: number; status: string }[]>([]);
+
+  useEffect(() => {
+    fetch('/api/auth/me').then((r) => r.json()).then((d) => setUser(d.user || null)).catch(() => setUser(null));
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    setF((p) => ({ ...p, seller_name: p.seller_name || user.full_name || '', phone: p.phone || user.phone || '', email: user.email }));
+    fetch('/api/sell-offers/mine').then((r) => (r.ok ? r.json() : { offers: [] })).then((d) => setMine(d.offers || [])).catch(() => {});
+  }, [user, state]);
+  const signOut = async () => { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); setF(EMPTY); setMine([]); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -53,11 +67,15 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
           <button onClick={onClose} aria-label="Close" className="rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button>
         </div>
 
-        {state === 'done' ? (
+        {user === undefined ? (
+          <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-white/50" /></div>
+        ) : user === null ? (
+          <SellerSignIn onSignedIn={(u) => setUser(u)} />
+        ) : state === 'done' ? (
           <div className="px-5 py-12 text-center sm:px-7">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300"><Check className="h-7 w-7" /></span>
             <h3 className="mt-4 text-lg font-bold">Thank you, we've received your product</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm text-white/60">We'll review the details and get back to you by phone or email. If it's a good fit for the store, we'll discuss pricing, stock and delivery with you.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm text-white/60">We've emailed a confirmation to {user?.email}. We'll review the details and contact you, and you'll get an email when your product is accepted and when it's placed in the store.</p>
             <div className="mt-6 flex justify-center gap-3">
               <button onClick={() => { setF(EMPTY); setState('idle'); }} className="rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold hover:bg-white/5">Send another product</button>
               <button onClick={onClose} className="rounded-full bg-[#c8a96a] px-5 py-2.5 text-sm font-bold text-[#16120d] hover:bg-[#d8bb80]">Done</button>
@@ -65,6 +83,25 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-6 px-5 py-6 sm:px-7">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-3 text-sm">
+              <span className="min-w-0 truncate text-white/70">Signed in as <b className="text-white">{user.email}</b></span>
+              <button type="button" onClick={signOut} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-white/60 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>
+            </div>
+            {mine.length > 0 && (
+              <div className="rounded-xl border border-white/10 p-4">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#e2c88f]">Your products</p>
+                <ul className="mt-2 divide-y divide-white/5 text-sm">
+                  {mine.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0 truncate">{m.product_name} <span className="text-white/45">· PKR {Number(m.price).toLocaleString('en-PK')}</span></span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${m.status === 'Listed' ? 'bg-emerald-400/15 text-emerald-300' : m.status === 'Rejected' ? 'bg-white/10 text-white/50' : m.status === 'Accepted' ? 'bg-[#c8a96a]/20 text-[#f3dca6]' : 'bg-sky-400/15 text-sky-200'}`}>
+                        {m.status === 'Listed' ? 'Live in store' : m.status === 'New' || m.status === 'Contacted' ? 'Under review' : m.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <input type="text" name="website" value={f.website} onChange={(e) => set('website', e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
 
             <fieldset className="space-y-3">
@@ -82,7 +119,7 @@ export const SellProductModal: React.FC<{ onClose: () => void }> = ({ onClose })
                   <label className={label}>Business or brand name<input value={f.business_name} onChange={(e) => set('business_name', e.target.value)} autoComplete="organization" className={field} /></label>
                 )}
                 <label className={label}>Phone / WhatsApp *<input required type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="03xx xxxxxxx" autoComplete="tel" className={field} /></label>
-                <label className={label}>Email *<input required type="email" value={f.email} onChange={(e) => set('email', e.target.value)} autoComplete="email" className={field} /></label>
+                <label className={label}>Email<input readOnly value={f.email} className={`${field} opacity-60`} /></label>
                 <label className={label}>City *<input required value={f.city} onChange={(e) => set('city', e.target.value)} autoComplete="address-level2" className={field} /></label>
               </div>
             </fieldset>
