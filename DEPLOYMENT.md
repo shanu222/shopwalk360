@@ -90,7 +90,9 @@ Railway variables for Resend:
 
 ```
 RESEND_API_KEY=re_...            # from the Resend account where sustainablesolution360.com is verified
-MAIL_FROM=ShopWalk 360 <shopwalk@sustainablesolution360.com>
+MAIL_FROM=ShopWalk 360 <orders@sustainablesolution360.com>
 ```
+
+Sellers get a confirmation after "Sell your product" and customers get an order confirmation, both from `MAIL_FROM`; their replies go to the Support email in Admin → Settings.
 
 Use Admin → Settings → "Send test email" to check it.

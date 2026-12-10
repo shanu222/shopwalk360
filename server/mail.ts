@@ -46,7 +46,7 @@ async function send(opts: { to: string[]; subject: string; text: string; html: s
   const to = [...new Set(opts.to.map((a) => a.trim()).filter((a) => a.includes('@')))];
   if (!to.length) return;
   if (process.env.RESEND_API_KEY) {
-    const from = process.env.MAIL_FROM || 'ShopWalk 360 <shopwalk@sustainablesolution360.com>';
+    const from = process.env.MAIL_FROM || 'ShopWalk 360 <orders@sustainablesolution360.com>';
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -88,6 +88,25 @@ export async function notifyAdmin(subject: string, title: string, rows: [string,
     return true;
   } catch (err: any) {
     console.error('[mail] failed:', err?.message || err);
+    return false;
+  }
+}
+
+/** Public contact address: replies from sellers and customers go here. */
+function replyAddress(): string {
+  const v = setting('contact_email');
+  return v.includes('@') ? v : notifyAddress();
+}
+
+/** Email to a seller or customer. Replies go to the store's support email. Never throws. */
+export async function emailCustomer(to: string, subject: string, title: string, rows: [string, string][], note?: string): Promise<boolean> {
+  if (!mailConfigured() || !to.includes('@')) return false;
+  try {
+    const text = [title, '', ...rows.map(([k, v]) => `${k}: ${v || '—'}`), '', note || ''].join('\n');
+    await send({ to: [to], subject, text, html: html(title, rows, note), replyTo: replyAddress() });
+    return true;
+  } catch (err: any) {
+    console.error('[mail] customer email failed:', err?.message || err);
     return false;
   }
 }

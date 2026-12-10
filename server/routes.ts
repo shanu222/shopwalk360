@@ -3,7 +3,7 @@ import { db, hashPassword, verifyPassword, isLegacyHash } from './db.js';
 import { presenceStats } from './presence.js';
 import crypto from 'crypto';
 import { currentUserId, issueToken } from './auth.js';
-import { mailConfigured, notifyAdmin, notifyAddress, sendInquiryEmail } from './mail.js';
+import { emailCustomer, mailConfigured, notifyAdmin, notifyAddress, sendInquiryEmail } from './mail.js';
 
 export const apiRouter = Router();
 
@@ -497,6 +497,21 @@ apiRouter.post('/checkout', (req: Request, res: Response) => {
       ],
       'Open Admin → Orders to process it.',
     ).catch(() => {});
+    // Order confirmation to the customer.
+    const customerEmail = String(req.body?.customer_email || '').trim();
+    emailCustomer(
+      customerEmail,
+      `Your ShopWalk 360 order ${r.order_number}`,
+      `Thank you for your order, ${String(r.customer_name || '').split(' ')[0]}`,
+      [
+        ['Order number', r.order_number],
+        ['Items', (r.items || []).map((i: any) => `${i.quantity} × ${i.product_name}`).join('\n')],
+        ['Total', `PKR ${Number(r.total_amount).toLocaleString('en-PK')}`],
+        ['Payment', r.payment_method],
+        ['Deliver to', `${r.shipping_address}, ${r.city}`],
+      ],
+      'You can track your order on the ShopWalk 360 website with your order number and phone. Questions? Just reply to this email.',
+    ).catch(() => {});
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
@@ -695,6 +710,20 @@ apiRouter.post('/sell-offers', async (req: Request, res: Response) => {
       offer.email,
     );
     if (emailed) db.prepare('UPDATE product_offers SET emailed = 1 WHERE id = ?').run(id);
+    // Confirmation to the seller (does not hold up the reply).
+    emailCustomer(
+      offer.email,
+      `We received your product: ${offer.product_name}`,
+      `Thank you, ${offer.seller_name.split(' ')[0]}. We received your product.`,
+      [
+        ['Product', offer.product_name],
+        ['Category', offer.category],
+        ['Your price', `PKR ${offer.price.toLocaleString('en-PK')}`],
+        ['Quantity', String(offer.quantity)],
+        ['Condition', offer.condition],
+      ],
+      'Our team reviews every product and will contact you by phone or email within a few working days. If you want to add photos or change anything, just reply to this email.',
+    ).catch(() => {});
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: 'Could not send your product right now. Please try again.' });
